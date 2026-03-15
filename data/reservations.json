@@ -1,0 +1,58 @@
+[
+  {
+    "id": "res_1",
+    "title": "Crush 15U Evening Practice",
+    "teamId": "crush-15u",
+    "fieldId": "field-1",
+    "reservationType": "practice",
+    "status": "approved",
+    "date": "2026-03-16",
+    "startTime": "17:30",
+    "endTime": "19:00",
+    "notes": "Infield reps and bullpen work.",
+    "createdAt": "2026-03-15T10:00:00.000Z",
+    "updatedAt": "2026-03-15T10:00:00.000Z"
+  },
+  {
+    "id": "res_2",
+    "title": "Crush 17U Home Game",
+    "teamId": "crush-17u",
+    "fieldId": "field-2",
+    "reservationType": "game",
+    "status": "approved",
+    "date": "2026-03-18",
+    "startTime": "18:00",
+    "endTime": "20:30",
+    "notes": "Warmups start 30 minutes before first pitch.",
+    "createdAt": "2026-03-15T10:05:00.000Z",
+    "updatedAt": "2026-03-15T10:05:00.000Z"
+  },
+  {
+    "id": "res_3",
+    "title": "Field Grooming",
+    "teamId": null,
+    "fieldId": "field-1",
+    "reservationType": "blocked",
+    "status": "approved",
+    "date": "2026-03-19",
+    "startTime": "08:00",
+    "endTime": "12:00",
+    "notes": "Maintenance crew on site.",
+    "createdAt": "2026-03-15T10:10:00.000Z",
+    "updatedAt": "2026-03-15T10:10:00.000Z"
+  },
+  {
+    "id": "res_4",
+    "title": "Spring Tune-Up Tournament",
+    "teamId": null,
+    "fieldId": "field-3",
+    "reservationType": "tournament",
+    "status": "pending",
+    "date": "2026-03-21",
+    "startTime": "09:00",
+    "endTime": "17:00",
+    "notes": "Pending event confirmation.",
+    "createdAt": "2026-03-15T10:15:00.000Z",
+    "updatedAt": "2026-03-15T10:15:00.000Z"
+  }
+]

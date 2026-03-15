@@ -1,0 +1,17 @@
+[
+  {
+    "id": "crush-15u",
+    "name": "Crush 15U",
+    "color": "#e85d04"
+  },
+  {
+    "id": "crush-17u",
+    "name": "Crush 17U",
+    "color": "#0a9396"
+  },
+  {
+    "id": "crush-select",
+    "name": "Crush Select",
+    "color": "#3a86ff"
+  }
+]
