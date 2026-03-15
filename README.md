@@ -1,32 +1,51 @@
 # Crush Athletics Field Scheduling
 
-A modern field scheduling prototype for Crush Athletics built with Next.js, TypeScript, and a local JSON datastore. It includes a public field-availability board and an admin console for creating, editing, approving, and deleting reservations without introducing a database yet.
+Crush Athletics field scheduling app built with Next.js, React, Tailwind-ready styling, Prisma, and Postgres. The MVP database layer is designed for Vercel deployment with Neon or Supabase and enforces approved-booking conflicts at the database level.
 
-## Features
-
-- Next.js App Router with TypeScript
-- Responsive public calendar view for approved reservations
-- Admin interface for create, edit, approve, and delete workflows
-- Multiple teams and multiple fields
-- Reservation types for practice, game, tournament, and blocked / maintenance
-- Double-booking prevention for approved reservations on the same field and time window
-- Local JSON-backed datastore for quick product validation
-- Vercel-friendly project structure
-
-## Tech Stack
+## Stack
 
 - Next.js 16
 - React 19
 - TypeScript
-- File-based persistence using `data/*.json`
-- Route handlers for reservation APIs
+- Prisma ORM and migrations
+- PostgreSQL
 
-## Getting Started
+## Scheduling Model
+
+- Slots are scheduled in 30-minute increments.
+- `practice` holds a field for 120 minutes total: 90 minutes of play plus a 30-minute buffer.
+- `game` holds a field for 150 minutes total: 120 minutes of play plus a 30-minute buffer.
+- Public schedule displays `start_at -> play_end_at`.
+- Conflict protection uses `start_at -> end_at`.
+- Pending bookings may overlap.
+- Approved bookings may not overlap on the same field.
+
+### Why the overlap constraint is in Postgres
+
+Approved overlap protection is enforced with a partial GiST exclusion constraint on:
+
+- `field_id WITH =`
+- `tstzrange(start_at, end_at, '[)') WITH &&`
+- applied only when `status = 'APPROVED'`
+
+This is implemented in the initial migration using `btree_gist`. App-level checks still provide a friendly error message, but the database constraint is the race-condition-safe source of truth.
+
+## Local Setup
 
 ### Prerequisites
 
-- Node.js 20+ recommended
-- npm 10+ recommended
+- Node.js 20+
+- npm 10+
+- PostgreSQL 15+ locally, or a hosted Postgres database
+
+### Environment variables
+
+Copy [.env.example](/home/sean/projects/crush-field-scheduler/.env.example) to `.env` and set:
+
+- `DATABASE_URL`: Prisma app connection string
+- `APP_TIME_ZONE`: local scheduling timezone, defaults to `America/Chicago`
+
+Use a direct Postgres connection string here. That works cleanly for local development, Neon, and Supabase with the Prisma 7 `pg` adapter.
 
 ### Install
 
@@ -34,125 +53,52 @@ A modern field scheduling prototype for Crush Athletics built with Next.js, Type
 npm install
 ```
 
+### Run migrations
+
+```bash
+npm run db:migrate
+```
+
+### Seed baseline data
+
+```bash
+npm run db:seed
+```
+
+The seed adds:
+
+- the four Crush fields
+- `practice` and `game` booking types
+- a scheduler admin user
+- a few Crush teams for local testing
+
 ### Run locally
 
 ```bash
 npm run dev
 ```
 
-Then open `http://localhost:3000`.
+## Deployment on Vercel
 
-### Production build
-
-```bash
-npm run build
-npm run start
-```
-
-### Lint
+1. Provision Postgres on Neon or Supabase.
+2. Set `DATABASE_URL` and `APP_TIME_ZONE` in Vercel.
+3. Apply migrations during deploy with:
 
 ```bash
-npm run lint
+npm run db:migrate:deploy
 ```
 
-## Deployment to Vercel
-
-1. Push this repository to GitHub, GitLab, or Bitbucket.
-2. Import the project into Vercel.
-3. Use the default framework preset for Next.js.
-4. Deploy without additional environment variables for this prototype.
-
-Notes for Vercel:
-
-- The app is deployable to Vercel as a Next.js project.
-- This prototype writes reservation changes to local JSON files on disk.
-- Vercel serverless and edge environments do not provide durable filesystem persistence between deployments and invocations.
-- For real production usage, replace the local datastore with a database or hosted backend before relying on admin writes.
-
-## Data Model
-
-Reservations include:
-
-- `title`
-- `teamId`
-- `fieldId`
-- `reservationType`
-- `status`
-- `date`
-- `startTime`
-- `endTime`
-- `notes`
-
-Reservations are blocked from approval or creation if they overlap an already approved reservation on the same field and date.
-
-## Project Structure
-
-```text
-app/
-  admin/page.tsx                         Admin interface
-  api/meta/route.ts                     Teams and field metadata
-  api/reservations/route.ts             List and create reservations
-  api/reservations/[id]/route.ts        Update and delete reservations
-  api/reservations/[id]/approve/route.ts Approve pending reservations
-  globals.css                           Global styles and responsive layout
-  layout.tsx                            Root layout and header shell
-  page.tsx                              Public availability board
-components/
-  admin-dashboard.tsx                   Client-side admin workflow UI
-  calendar-board.tsx                    Public calendar grid
-  header.tsx                            Shared top navigation
-data/
-  reservations.json                     Local reservation datastore
-  teams.json                            Team seed data
-lib/
-  constants.ts                          Field config and reservation labels
-  data-store.ts                         File-backed persistence and conflict rules
-  types.ts                              Shared TypeScript types
-  utils.ts                              Date/time helpers
-```
-
-## Product Behavior
-
-### Public calendar
-
-- Shows approved reservations only
-- Displays one week at a time
-- Groups entries by field and day
-- Highlights open days as available
-
-### Admin interface
-
-- Create pending or approved reservations
-- Edit existing reservations
-- Approve pending reservations
-- Delete reservations
-- Assign teams or facility-wide usage
-
-## Local Datastore Notes
-
-This project intentionally uses local JSON files first:
-
-- `data/reservations.json`
-- `data/teams.json`
-
-That keeps the prototype easy to inspect and change while validating scheduling workflows with stakeholders.
-
-## Recommended Next Improvements
-
-1. Add authentication and role-based access for the admin area.
-2. Move persistence to a database such as Postgres with Prisma or Drizzle.
-3. Add recurring reservations and season templates.
-4. Add monthly and agenda calendar views with filtering by team and field.
-5. Add audit history, cancellation reasons, and conflict-resolution tooling.
-6. Add email or SMS notifications for approvals and schedule changes.
-7. Add automated tests for route handlers, conflict rules, and UI flows.
-8. Add durable deployment configuration once persistence moves off local files.
-
-## Validation Performed
-
-The scaffold was validated with:
+4. Build the app after migrations. A practical Vercel build command is:
 
 ```bash
-npm run lint
-npm run build
+npm run db:migrate:deploy && npm run build
 ```
+
+`postinstall` runs `prisma generate`, so the Prisma client is available in Vercel builds.
+
+## Project Notes
+
+- Prisma schema: [prisma/schema.prisma](/home/sean/projects/crush-field-scheduler/prisma/schema.prisma)
+- Initial migration: [prisma/migrations/20260315200000_init/migration.sql](/home/sean/projects/crush-field-scheduler/prisma/migrations/20260315200000_init/migration.sql)
+- Prisma client singleton: [lib/prisma.ts](/home/sean/projects/crush-field-scheduler/lib/prisma.ts)
+- App data access layer: [lib/data-store.ts](/home/sean/projects/crush-field-scheduler/lib/data-store.ts)

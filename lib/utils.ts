@@ -1,3 +1,8 @@
+import { DateTime } from "luxon";
+
+const APP_TIME_ZONE =
+  process.env.NEXT_PUBLIC_APP_TIME_ZONE ?? process.env.APP_TIME_ZONE ?? "America/Chicago";
+
 export function cn(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
 }
@@ -7,29 +12,39 @@ export function toMinutes(time: string) {
   return hours * 60 + minutes;
 }
 
-export function isOverlapping(
-  startA: string,
-  endA: string,
-  startB: string,
-  endB: string,
-) {
-  return toMinutes(startA) < toMinutes(endB) && toMinutes(startB) < toMinutes(endA);
+export function addMinutesToTime(time: string, minutesToAdd: number) {
+  const totalMinutes = toMinutes(time) + minutesToAdd;
+  const normalizedMinutes = ((totalMinutes % 1440) + 1440) % 1440;
+  const hours = Math.floor(normalizedMinutes / 60);
+  const minutes = normalizedMinutes % 60;
+  return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
 }
 
 export function formatDate(date: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    weekday: "short",
-  }).format(new Date(`${date}T00:00:00`));
+  return DateTime.fromISO(date, { zone: APP_TIME_ZONE }).toFormat("ccc, LLL d");
 }
 
 export function formatTime(time: string) {
-  const [hours, minutes] = time.split(":").map(Number);
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(2026, 0, 1, hours, minutes));
+  return DateTime.fromFormat(time, "HH:mm", { zone: APP_TIME_ZONE }).toFormat("h:mm a");
+}
+
+export function formatCurrencyCents(amount: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  }).format(amount / 100);
+}
+
+export function localDateTimeToUtc(date: string, time: string) {
+  return DateTime.fromISO(`${date}T${time}`, { zone: APP_TIME_ZONE }).toUTC().toJSDate();
+}
+
+export function toLocalDateTimeParts(iso: string) {
+  const dateTime = DateTime.fromISO(iso, { zone: "utc" }).setZone(APP_TIME_ZONE);
+  return {
+    date: dateTime.toISODate() ?? "",
+    time: dateTime.toFormat("HH:mm"),
+  };
 }
 
 export function startOfWeek(date: Date) {
@@ -47,5 +62,5 @@ export function addDays(date: Date, days: number) {
 }
 
 export function toDateString(date: Date) {
-  return date.toISOString().slice(0, 10);
+  return DateTime.fromJSDate(date).setZone(APP_TIME_ZONE).toISODate() ?? "";
 }

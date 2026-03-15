@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  COACH
+  EXTERNAL
+}
+
+enum BookingStatus {
+  PENDING
+  APPROVED
+  DENIED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  NOT_REQUIRED
+  PENDING
+  PAID
+}
+
+enum PaymentMethod {
+  VENMO
+}
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String
+  email             String    @unique
+  phone             String?
+  role              UserRole
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  requestedBookings Booking[] @relation("BookingRequestedBy")
+  approvedBookings  Booking[] @relation("BookingApprovedBy")
+
+  @@map("users")
+}
+
+model Team {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  organization String?
+  isCrushTeam  Boolean   @default(false) @map("is_crush_team")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  bookings     Booking[]
+
+  @@index([organization])
+  @@map("teams")
+}
+
+model Field {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String    @unique
+  location     String
+  priorityRank Int       @map("priority_rank")
+  isActive     Boolean   @default(true) @map("is_active")
+  bookings     Booking[]
+
+  @@index([isActive, priorityRank])
+  @@map("fields")
+}
+
+model BookingType {
+  id                  String    @id @default(uuid()) @db.Uuid
+  code                String    @unique
+  playDurationMinutes Int       @map("play_duration_minutes")
+  bufferAfterMinutes  Int       @map("buffer_after_minutes")
+  totalHoldMinutes    Int       @map("total_hold_minutes")
+  priceCents          Int       @map("price_cents")
+  isExternalAllowed   Boolean   @default(true) @map("is_external_allowed")
+  isActive            Boolean   @default(true) @map("is_active")
+  bookings            Booking[]
+
+  @@index([isActive, code])
+  @@map("booking_types")
+}
+
+model Booking {
+  id                String         @id @default(uuid()) @db.Uuid
+  fieldId           String         @map("field_id") @db.Uuid
+  teamId            String?        @map("team_id") @db.Uuid
+  requestedByUserId String         @map("requested_by_user_id") @db.Uuid
+  bookingTypeId     String         @map("booking_type_id") @db.Uuid
+  startAt           DateTime       @map("start_at") @db.Timestamptz(6)
+  playEndAt         DateTime       @map("play_end_at") @db.Timestamptz(6)
+  endAt             DateTime       @map("end_at") @db.Timestamptz(6)
+  status            BookingStatus  @default(PENDING)
+  paymentStatus     PaymentStatus  @default(NOT_REQUIRED) @map("payment_status")
+  paymentMethod     PaymentMethod? @map("payment_method")
+  notes             String?        @db.Text
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  approvedByUserId  String?        @map("approved_by_user_id") @db.Uuid
+  field             Field          @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  team              Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  requestedByUser   User           @relation("BookingRequestedBy", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  approvedByUser    User?          @relation("BookingApprovedBy", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  bookingType       BookingType    @relation(fields: [bookingTypeId], references: [id], onDelete: Restrict)
+
+  @@index([fieldId, status, startAt])
+  @@index([status, startAt])
+  @@index([teamId, startAt])
+  @@index([requestedByUserId, createdAt])
+  @@map("bookings")
+}

@@ -1,16 +1,17 @@
 import { Fragment } from "react";
 
-import { FIELDS, RESERVATION_TYPE_LABELS, RESERVATION_TYPE_STYLES } from "@/lib/constants";
+import { BOOKING_TYPE_LABELS, BOOKING_TYPE_STYLES } from "@/lib/constants";
 import { formatDate, formatTime } from "@/lib/utils";
-import type { Reservation, Team } from "@/lib/types";
+import type { Field, Reservation, Team } from "@/lib/types";
 
 type CalendarBoardProps = {
   dates: string[];
   reservations: Reservation[];
   teams: Team[];
+  fields: Field[];
 };
 
-export function CalendarBoard({ dates, reservations, teams }: CalendarBoardProps) {
+export function CalendarBoard({ dates, reservations, teams, fields }: CalendarBoardProps) {
   const teamMap = new Map(teams.map((team) => [team.id, team]));
 
   return (
@@ -23,11 +24,11 @@ export function CalendarBoard({ dates, reservations, teams }: CalendarBoardProps
           </div>
         ))}
 
-        {FIELDS.map((field) => (
+        {fields.map((field) => (
           <Fragment key={field.id}>
             <div key={`${field.id}-label`} className="calendar-cell sticky-left field-label">
               <strong>{field.name}</strong>
-              <span>{field.surface}</span>
+              <span>{field.location}</span>
             </div>
             {dates.map((date) => {
               const items = reservations.filter(
@@ -54,19 +55,18 @@ export function CalendarBoard({ dates, reservations, teams }: CalendarBoardProps
                           key={reservation.id}
                           className="event-card"
                           style={{
-                            borderColor: RESERVATION_TYPE_STYLES[reservation.reservationType],
+                            borderColor: BOOKING_TYPE_STYLES[reservation.bookingTypeCode],
                           }}
                         >
                           <p className="event-type">
-                            {RESERVATION_TYPE_LABELS[reservation.reservationType]}
+                            {BOOKING_TYPE_LABELS[reservation.bookingTypeCode]}
                           </p>
-                          <h3>{reservation.title}</h3>
+                          <h3>{team ? team.name : "Facility / General Use"}</h3>
                           <p className="event-meta">
-                            {formatTime(reservation.startTime)} - {formatTime(reservation.endTime)}
+                            {formatTime(reservation.startTime)} -{" "}
+                            {formatTime(reservation.playEndTime)}
                           </p>
-                          <p className="event-meta">
-                            {team ? team.name : "Facility / General Use"}
-                          </p>
+                          <p className="event-meta">Held through {formatTime(reservation.endTime)}</p>
                         </article>
                       );
                     })
