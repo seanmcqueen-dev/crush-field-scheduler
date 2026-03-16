@@ -12,6 +12,7 @@ CREATE TABLE "users" (
     "phone" TEXT,
     "role" "UserRole" NOT NULL,
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "users_pkey" PRIMARY KEY ("id")
 );
@@ -22,6 +23,7 @@ CREATE TABLE "teams" (
     "organization" TEXT,
     "is_crush_team" BOOLEAN NOT NULL DEFAULT false,
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "teams_pkey" PRIMARY KEY ("id")
 );
@@ -32,6 +34,8 @@ CREATE TABLE "fields" (
     "location" TEXT NOT NULL,
     "priority_rank" INTEGER NOT NULL,
     "is_active" BOOLEAN NOT NULL DEFAULT true,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "fields_pkey" PRIMARY KEY ("id")
 );
@@ -39,12 +43,15 @@ CREATE TABLE "fields" (
 CREATE TABLE "booking_types" (
     "id" UUID NOT NULL,
     "code" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
     "play_duration_minutes" INTEGER NOT NULL,
     "buffer_after_minutes" INTEGER NOT NULL,
     "total_hold_minutes" INTEGER NOT NULL,
     "price_cents" INTEGER NOT NULL,
     "is_external_allowed" BOOLEAN NOT NULL DEFAULT true,
     "is_active" BOOLEAN NOT NULL DEFAULT true,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "booking_types_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "booking_types_duration_check" CHECK ("play_duration_minutes" > 0),
@@ -66,7 +73,9 @@ CREATE TABLE "bookings" (
     "payment_method" "PaymentMethod",
     "notes" TEXT,
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "approved_by_user_id" UUID,
+    "approved_at" TIMESTAMPTZ(6),
 
     CONSTRAINT "bookings_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "bookings_play_window_check" CHECK ("play_end_at" > "start_at"),
@@ -104,6 +113,11 @@ ALTER TABLE "bookings"
     ADD CONSTRAINT "bookings_booking_type_id_fkey"
     FOREIGN KEY ("booking_type_id") REFERENCES "booking_types"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- This constraint is the final race-condition-safe source of truth for conflict
+-- protection. Only APPROVED bookings are checked, and they are checked using the
+-- full held interval start_at -> end_at so the post-event buffer is protected too.
+-- Future admin overrides should be designed as explicit workflow/state changes,
+-- not by weakening or dropping this constraint.
 ALTER TABLE "bookings"
     ADD CONSTRAINT "bookings_no_overlap_approved"
     EXCLUDE USING GIST (

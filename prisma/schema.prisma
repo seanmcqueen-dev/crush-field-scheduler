@@ -36,6 +36,7 @@ model User {
   phone             String?
   role              UserRole
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   requestedBookings Booking[] @relation("BookingRequestedBy")
   approvedBookings  Booking[] @relation("BookingApprovedBy")
 
@@ -48,6 +49,7 @@ model Team {
   organization String?
   isCrushTeam  Boolean   @default(false) @map("is_crush_team")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   bookings     Booking[]
 
   @@index([organization])
@@ -60,6 +62,8 @@ model Field {
   location     String
   priorityRank Int       @map("priority_rank")
   isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   bookings     Booking[]
 
   @@index([isActive, priorityRank])
@@ -69,12 +73,15 @@ model Field {
 model BookingType {
   id                  String    @id @default(uuid()) @db.Uuid
   code                String    @unique
+  name                String
   playDurationMinutes Int       @map("play_duration_minutes")
   bufferAfterMinutes  Int       @map("buffer_after_minutes")
   totalHoldMinutes    Int       @map("total_hold_minutes")
   priceCents          Int       @map("price_cents")
   isExternalAllowed   Boolean   @default(true) @map("is_external_allowed")
   isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   bookings            Booking[]
 
   @@index([isActive, code])
@@ -95,7 +102,9 @@ model Booking {
   paymentMethod     PaymentMethod? @map("payment_method")
   notes             String?        @db.Text
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   approvedByUserId  String?        @map("approved_by_user_id") @db.Uuid
+  approvedAt        DateTime?      @map("approved_at") @db.Timestamptz(6)
   field             Field          @relation(fields: [fieldId], references: [id], onDelete: Restrict)
   team              Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
   requestedByUser   User           @relation("BookingRequestedBy", fields: [requestedByUserId], references: [id], onDelete: Restrict)

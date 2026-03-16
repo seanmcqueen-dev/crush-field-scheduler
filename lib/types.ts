@@ -11,6 +11,8 @@ export type Team = {
   name: string;
   organization: string | null;
   isCrushTeam: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type Field = {
@@ -19,17 +21,22 @@ export type Field = {
   location: string;
   priorityRank: number;
   isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type BookingType = {
   id: string;
   code: BookingTypeCode;
+  name: string;
   playDurationMinutes: number;
   bufferAfterMinutes: number;
   totalHoldMinutes: number;
   priceCents: number;
   isExternalAllowed: boolean;
   isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type Reservation = {
@@ -47,11 +54,13 @@ export type Reservation = {
   startAt: string;
   playEndAt: string;
   endAt: string;
+  approvedAt: string | null;
   date: string;
   startTime: string;
   playEndTime: string;
   endTime: string;
   createdAt: string;
+  updatedAt: string;
 };
 
 export type ReservationInput = {

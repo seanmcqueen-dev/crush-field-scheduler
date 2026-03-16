@@ -96,6 +96,7 @@ async function main() {
   const bookingTypes = [
     {
       code: "practice",
+      name: "Practice",
       playDurationMinutes: 90,
       bufferAfterMinutes: 30,
       totalHoldMinutes: 120,
@@ -105,6 +106,7 @@ async function main() {
     },
     {
       code: "game",
+      name: "Game",
       playDurationMinutes: 120,
       bufferAfterMinutes: 30,
       totalHoldMinutes: 150,

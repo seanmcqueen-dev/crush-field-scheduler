@@ -6,7 +6,7 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { localDateTimeToUtc, toLocalDateTimeParts } from "@/lib/utils";
+import { localDateTimeToUtc, toLocalDateTimeParts, toMinutes } from "@/lib/utils";
 import type {
   BookingType,
   BookingTypeCode,
@@ -73,11 +73,13 @@ function mapBooking(record: BookingRecord): Reservation {
     startAt,
     playEndAt,
     endAt,
+    approvedAt: record.approvedAt ? record.approvedAt.toISOString() : null,
     date,
     startTime,
     playEndTime,
     endTime,
     createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
   };
 }
 
@@ -181,6 +183,10 @@ function validateReservation(payload: ReservationInput) {
   if (!payload.startTime.trim()) {
     throw new Error("Start time is required.");
   }
+
+  if (toMinutes(payload.startTime) % 30 !== 0) {
+    throw new Error("Start time must align to a 30-minute boundary.");
+  }
 }
 
 async function buildBookingWriteInput(payload: ReservationInput) {
@@ -200,6 +206,7 @@ async function buildBookingWriteInput(payload: ReservationInput) {
   const status = STATUS_TO_PRISMA[payload.status];
   const approvedByUserId =
     status === PrismaBookingStatus.APPROVED ? requestedByUserId : null;
+  const approvedAt = status === PrismaBookingStatus.APPROVED ? new Date() : null;
 
   return {
     bookingTypeId: bookingType.id,
@@ -208,6 +215,7 @@ async function buildBookingWriteInput(payload: ReservationInput) {
     endAt,
     requestedByUserId,
     approvedByUserId,
+    approvedAt,
     paymentStatus,
     status,
     paymentMethod: null,
@@ -224,6 +232,8 @@ export async function getTeams(): Promise<Team[]> {
     name: team.name,
     organization: team.organization,
     isCrushTeam: team.isCrushTeam,
+    createdAt: team.createdAt.toISOString(),
+    updatedAt: team.updatedAt.toISOString(),
   }));
 }
 
@@ -239,6 +249,8 @@ export async function getFields(): Promise<Field[]> {
     location: field.location,
     priorityRank: field.priorityRank,
     isActive: field.isActive,
+    createdAt: field.createdAt.toISOString(),
+    updatedAt: field.updatedAt.toISOString(),
   }));
 }
 
@@ -251,12 +263,15 @@ export async function getBookingTypes(): Promise<BookingType[]> {
   return bookingTypes.map((bookingType) => ({
     id: bookingType.id,
     code: bookingType.code as BookingTypeCode,
+    name: bookingType.name,
     playDurationMinutes: bookingType.playDurationMinutes,
     bufferAfterMinutes: bookingType.bufferAfterMinutes,
     totalHoldMinutes: bookingType.totalHoldMinutes,
     priceCents: bookingType.priceCents,
     isExternalAllowed: bookingType.isExternalAllowed,
     isActive: bookingType.isActive,
+    createdAt: bookingType.createdAt.toISOString(),
+    updatedAt: bookingType.updatedAt.toISOString(),
   }));
 }
 
@@ -365,6 +380,7 @@ export async function approveReservation(id: string) {
       data: {
         status: PrismaBookingStatus.APPROVED,
         approvedByUserId: approverId,
+        approvedAt: new Date(),
       },
       include: {
         bookingType: true,
