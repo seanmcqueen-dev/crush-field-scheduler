@@ -3,54 +3,71 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 
-import { FIELDS, RESERVATION_TYPE_LABELS, RESERVATION_TYPE_STYLES } from "@/lib/constants";
-import { cn, formatDate, formatTime } from "@/lib/utils";
-import type { Reservation, ReservationStatus, ReservationType, Team } from "@/lib/types";
+import { BOOKING_TYPE_LABELS, BOOKING_TYPE_STYLES } from "@/lib/constants";
+import { addMinutesToTime, cn, formatCurrencyCents, formatDate, formatTime } from "@/lib/utils";
+import type {
+  BookingType,
+  BookingTypeCode,
+  Field,
+  Reservation,
+  ReservationStatus,
+  Team,
+} from "@/lib/types";
 
 type AdminDashboardProps = {
   initialReservations: Reservation[];
   teams: Team[];
+  fields: Field[];
+  bookingTypes: BookingType[];
 };
 
 type FormState = {
   id: string | null;
-  title: string;
   teamId: string;
   fieldId: string;
-  reservationType: ReservationType;
+  bookingTypeCode: BookingTypeCode;
   status: ReservationStatus;
   date: string;
   startTime: string;
-  endTime: string;
   notes: string;
 };
 
-const defaultFormState: FormState = {
-  id: null,
-  title: "",
-  teamId: "",
-  fieldId: FIELDS[0].id,
-  reservationType: "practice",
-  status: "pending",
-  date: "",
-  startTime: "17:00",
-  endTime: "18:30",
-  notes: "",
-};
+function getDefaultFormState(fields: Field[], bookingTypes: BookingType[]): FormState {
+  return {
+    id: null,
+    teamId: "",
+    fieldId: fields[0]?.id ?? "",
+    bookingTypeCode: (bookingTypes[0]?.code ?? "game") as BookingTypeCode,
+    status: "pending",
+    date: "",
+    startTime: "17:00",
+    notes: "",
+  };
+}
 
 export function AdminDashboard({
   initialReservations,
   teams,
+  fields,
+  bookingTypes,
 }: AdminDashboardProps) {
+  const defaultFormState = getDefaultFormState(fields, bookingTypes);
   const [reservations, setReservations] = useState(initialReservations);
   const [formState, setFormState] = useState<FormState>(defaultFormState);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const teamMap = new Map(teams.map((team) => [team.id, team]));
-  const sortedReservations = [...reservations].sort((a, b) =>
-    `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`),
-  );
+  const fieldMap = new Map(fields.map((field) => [field.id, field]));
+  const bookingTypeMap = new Map(bookingTypes.map((bookingType) => [bookingType.code, bookingType]));
+  const selectedBookingType = bookingTypeMap.get(formState.bookingTypeCode) ?? bookingTypes[0];
+  const sortedReservations = [...reservations].sort((a, b) => a.startAt.localeCompare(b.startAt));
+  const playEndsAt = selectedBookingType
+    ? addMinutesToTime(formState.startTime, selectedBookingType.playDurationMinutes)
+    : formState.startTime;
+  const holdEndsAt = selectedBookingType
+    ? addMinutesToTime(formState.startTime, selectedBookingType.totalHoldMinutes)
+    : formState.startTime;
 
   async function refreshReservations() {
     const response = await fetch("/api/reservations", { cache: "no-store" });
@@ -64,14 +81,12 @@ export function AdminDashboard({
     setError(null);
 
     const payload = {
-      title: formState.title,
       teamId: formState.teamId || null,
       fieldId: formState.fieldId,
-      reservationType: formState.reservationType,
+      bookingTypeCode: formState.bookingTypeCode,
       status: formState.status,
       date: formState.date,
       startTime: formState.startTime,
-      endTime: formState.endTime,
       notes: formState.notes,
     };
 
@@ -93,7 +108,7 @@ export function AdminDashboard({
       return;
     }
 
-    setFormState(defaultFormState);
+    setFormState(getDefaultFormState(fields, bookingTypes));
     await refreshReservations();
     setIsSaving(false);
   }
@@ -124,7 +139,7 @@ export function AdminDashboard({
     }
 
     if (formState.id === id) {
-      setFormState(defaultFormState);
+      setFormState(getDefaultFormState(fields, bookingTypes));
     }
 
     await refreshReservations();
@@ -134,14 +149,12 @@ export function AdminDashboard({
     setError(null);
     setFormState({
       id: reservation.id,
-      title: reservation.title,
       teamId: reservation.teamId ?? "",
       fieldId: reservation.fieldId,
-      reservationType: reservation.reservationType,
+      bookingTypeCode: reservation.bookingTypeCode,
       status: reservation.status,
       date: reservation.date,
       startTime: reservation.startTime,
-      endTime: reservation.endTime,
       notes: reservation.notes,
     });
   }
@@ -152,21 +165,11 @@ export function AdminDashboard({
         <div className="panel-heading">
           <div>
             <p className="eyebrow">Admin Console</p>
-            <h2>{formState.id ? "Edit reservation" : "Create reservation"}</h2>
+            <h2>{formState.id ? "Edit booking" : "Create booking"}</h2>
           </div>
         </div>
 
         <form className="reservation-form" onSubmit={submitForm}>
-          <label>
-            Title
-            <input
-              required
-              value={formState.title}
-              onChange={(event) =>
-                setFormState((current) => ({ ...current, title: event.target.value }))
-              }
-            />
-          </label>
           <label>
             Team
             <select
@@ -191,7 +194,7 @@ export function AdminDashboard({
                 setFormState((current) => ({ ...current, fieldId: event.target.value }))
               }
             >
-              {FIELDS.map((field) => (
+              {fields.map((field) => (
                 <option key={field.id} value={field.id}>
                   {field.name}
                 </option>
@@ -201,17 +204,17 @@ export function AdminDashboard({
           <label>
             Type
             <select
-              value={formState.reservationType}
+              value={formState.bookingTypeCode}
               onChange={(event) =>
                 setFormState((current) => ({
                   ...current,
-                  reservationType: event.target.value as ReservationType,
+                  bookingTypeCode: event.target.value as BookingTypeCode,
                 }))
               }
             >
-              {Object.entries(RESERVATION_TYPE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
+              {bookingTypes.map((bookingType) => (
+                <option key={bookingType.id} value={bookingType.code}>
+                  {BOOKING_TYPE_LABELS[bookingType.code as BookingTypeCode]}
                 </option>
               ))}
             </select>
@@ -229,6 +232,8 @@ export function AdminDashboard({
             >
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
+              <option value="denied">Denied</option>
+              <option value="cancelled">Cancelled</option>
             </select>
           </label>
           <label>
@@ -247,6 +252,7 @@ export function AdminDashboard({
             <input
               required
               type="time"
+              step={1800}
               value={formState.startTime}
               onChange={(event) =>
                 setFormState((current) => ({ ...current, startTime: event.target.value }))
@@ -254,15 +260,12 @@ export function AdminDashboard({
             />
           </label>
           <label>
-            End time
-            <input
-              required
-              type="time"
-              value={formState.endTime}
-              onChange={(event) =>
-                setFormState((current) => ({ ...current, endTime: event.target.value }))
-              }
-            />
+            Play ends
+            <input disabled value={playEndsAt} />
+          </label>
+          <label>
+            Field hold ends
+            <input disabled value={holdEndsAt} />
           </label>
           <label className="full-width">
             Notes
@@ -274,16 +277,23 @@ export function AdminDashboard({
               }
             />
           </label>
+          {selectedBookingType ? (
+            <p className="form-helper">
+              {BOOKING_TYPE_LABELS[selectedBookingType.code]}: {selectedBookingType.playDurationMinutes}
+              min play + {selectedBookingType.bufferAfterMinutes} min buffer, priced at{" "}
+              {formatCurrencyCents(selectedBookingType.priceCents)}.
+            </p>
+          ) : null}
           {error ? <p className="form-error">{error}</p> : null}
           <div className="form-actions">
             <button type="submit" disabled={isSaving}>
-              {isSaving ? "Saving..." : formState.id ? "Update Reservation" : "Create Reservation"}
+              {isSaving ? "Saving..." : formState.id ? "Update Booking" : "Create Booking"}
             </button>
             {formState.id ? (
               <button
                 type="button"
                 className="button-secondary"
-                onClick={() => setFormState(defaultFormState)}
+                onClick={() => setFormState(getDefaultFormState(fields, bookingTypes))}
               >
                 Cancel Edit
               </button>
@@ -296,7 +306,7 @@ export function AdminDashboard({
         <div className="panel-heading">
           <div>
             <p className="eyebrow">Queue & Schedule</p>
-            <h2>Reservations</h2>
+            <h2>Bookings</h2>
           </div>
         </div>
 
@@ -308,20 +318,20 @@ export function AdminDashboard({
                   <div
                     className="reservation-marker"
                     style={{
-                      backgroundColor: RESERVATION_TYPE_STYLES[reservation.reservationType],
+                      backgroundColor: BOOKING_TYPE_STYLES[reservation.bookingTypeCode],
                     }}
                   />
                   <div>
-                    <h3>{reservation.title}</h3>
+                    <h3>
+                      {teamMap.get(reservation.teamId ?? "")?.name ?? "Facility / General Use"}
+                    </h3>
                     <p>
                       {formatDate(reservation.date)} • {formatTime(reservation.startTime)} -{" "}
-                      {formatTime(reservation.endTime)}
+                      {formatTime(reservation.playEndTime)}
                     </p>
                     <p>
-                      {FIELDS.find((field) => field.id === reservation.fieldId)?.name} •{" "}
-                      {reservation.teamId
-                        ? teamMap.get(reservation.teamId)?.name
-                        : "Facility / General Use"}
+                      {fieldMap.get(reservation.fieldId)?.name} • Held until{" "}
+                      {formatTime(reservation.endTime)}
                     </p>
                   </div>
                 </div>
@@ -329,11 +339,11 @@ export function AdminDashboard({
                   <span
                     className="badge"
                     style={{
-                      backgroundColor: `${RESERVATION_TYPE_STYLES[reservation.reservationType]}22`,
-                      color: RESERVATION_TYPE_STYLES[reservation.reservationType],
+                      backgroundColor: `${BOOKING_TYPE_STYLES[reservation.bookingTypeCode]}22`,
+                      color: BOOKING_TYPE_STYLES[reservation.bookingTypeCode],
                     }}
                   >
-                    {RESERVATION_TYPE_LABELS[reservation.reservationType]}
+                    {BOOKING_TYPE_LABELS[reservation.bookingTypeCode]}
                   </span>
                   <span
                     className={cn(

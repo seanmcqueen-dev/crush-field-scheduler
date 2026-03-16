@@ -1,5 +1,5 @@
 import { CalendarBoard } from "@/components/calendar-board";
-import { getReservations, getTeams } from "@/lib/data-store";
+import { getFields, getReservations, getTeams } from "@/lib/data-store";
 import { addDays, startOfWeek, toDateString } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,11 @@ export default async function HomePage() {
   const dates = Array.from({ length: 7 }, (_, index) =>
     toDateString(addDays(weekStart, index)),
   );
-  const [reservations, teams] = await Promise.all([getReservations(), getTeams()]);
+  const [reservations, teams, fields] = await Promise.all([
+    getReservations(),
+    getTeams(),
+    getFields(),
+  ]);
 
   return (
     <div className="page-stack">
@@ -19,8 +23,9 @@ export default async function HomePage() {
           <p className="eyebrow">Public Availability</p>
           <h1>See what fields are open this week.</h1>
           <p className="hero-copy">
-            Crush Athletics staff and families can check live field usage across all
-            complexes, including practices, games, tournaments, and maintenance blocks.
+            Crush Athletics staff and families can check live field usage across Montrose
+            and Dieterich fields. Public listings show the playable window only, while the
+            database protects the full held interval behind the scenes.
           </p>
         </div>
         <div className="hero-card">
@@ -37,7 +42,7 @@ export default async function HomePage() {
             <h2>Field availability</h2>
           </div>
         </div>
-        <CalendarBoard dates={dates} reservations={reservations} teams={teams} />
+        <CalendarBoard dates={dates} reservations={reservations} teams={teams} fields={fields} />
       </section>
     </div>
   );
